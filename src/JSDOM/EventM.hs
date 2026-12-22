@@ -135,6 +135,11 @@ releaseListener = eventListenerRelease
 -- -- remove click handler again
 -- releaseAction
 -- @
+--
+-- Most events get a synchronous handler: the page waits for it to return, so
+-- that it can call 'preventDefault'.  Waiting for a promise in one (as most
+-- functions for promise-returning methods do) never finishes, because the
+-- promise cannot resolve until the handler returns.  Use 'onAsync' for that.
 on :: (IsEventTarget t, IsEvent e) => t -> EventName t e -> EventM t e () -> DOM (DOM ())
 on target eventName@(EventNameSyncDefault _) = onSync target eventName
 on target eventName@(EventNameAsyncDefault _) = onAsync target eventName

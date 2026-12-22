@@ -2,11 +2,15 @@
 
 ## 0.10.0.1
 
-* `readPromise` accepts a value that is not a promise.  0.10.0.0 binds
-  `scrollIntoView`, `scrollTo`, `scrollBy` and `scroll` as returning a
+* `readPromise` returns a value that is not a promise as it is.  0.10.0.0
+  binds `scrollIntoView`, `scrollTo`, `scrollBy` and `scroll` as returning a
   promise, as the current CSSOM View draft says, but WebKit still returns
   `undefined`; they threw `undefined.then` there and left the caller's
-  thread blocked.
+  thread blocked.  In such a browser the `ScrollResult` they return is
+  `undefined`, so `getInterrupted` on it throws.
+* Documented that waiting for a promise in a synchronous event handler
+  (which `on` installs for most events) never finishes: use `onAsync` or
+  another thread.
 
 ## 0.10.0.0
 

@@ -1701,11 +1701,11 @@ import Language.Javascript.JSaddle
         JSVal, JSString, JSM, maybeNullOrUndefined, maybeNullOrUndefined',
         valToStr, jsg, ToJSString(..), FromJSString(..), strToText, MakeObject(..),
         Nullable(..), freeFunction, instanceOf, JSContextRef,
-        askJSM, runJSM, MonadJSM(..), liftJSM, strictEqual, function, js1, js2)
+        askJSM, runJSM, MonadJSM(..), liftJSM, strictEqual, function, js2)
 import qualified Language.Javascript.JSaddle as JSaddle (Function(..))
 import Foreign.Ptr (nullPtr)
 import Control.Lens.Operators ((^.))
-import Data.Maybe (catMaybes)
+import Data.Maybe (catMaybes, isJust)
 import Language.Javascript.JSaddle.Classes (ToJSVal(..))
 import Language.Javascript.JSaddle.Int53
 import Control.Monad ((>=>))
@@ -1989,12 +1989,26 @@ instance Show PromiseRejected where
 instance Exception PromiseRejected
 
 -- | Wait for a promise and return what it resolves to (or throw
--- 'PromiseRejected').  A value that is not a promise is returned as it is:
--- a specification can change a method to return a promise before every
--- browser does (WebKit's @scrollIntoView@ still returns @undefined@).
+-- 'PromiseRejected').
+--
+-- A value that is not a promise (it has no @then@) is returned as it is, at
+-- once: a specification can change a method to return a promise before every
+-- browser does.  WebKit's @scrollIntoView@ still returns @undefined@, for
+-- example, so a result read this way can be @undefined@.
+--
+-- Do not wait for a promise in a synchronous event handler ('JSDOM.EventM.on'
+-- installs one for most events).  The page waits for the handler to return,
+-- and a promise cannot resolve until it has, so neither ever finishes.  Use
+-- 'JSDOM.EventM.onAsync', or do the waiting in another thread.
 readPromise :: JSVal -> JSM JSVal
 readPromise value = do
-    promise <- jsg "Promise" ^. js1 "resolve" value
+    isPromise <- maybeNullOrUndefined value >>= \case
+        Nothing -> return False
+        Just v  -> isJust <$> (maybeNullOrUndefined =<< v ^. js "then")
+    if isPromise then waitForPromise value else return value
+
+waitForPromise :: JSVal -> JSM JSVal
+waitForPromise promise = do
     resultMVar <- liftIO newEmptyMVar
     success <- function (\_ _ [result] -> liftIO . putMVar resultMVar $ Right result)
     error <- function (\_ _ [reason] -> liftIO . putMVar resultMVar $ Left reason)
