@@ -1,5 +1,13 @@
 # Revision history for jsaddle-dom
 
+## 0.10.0.1
+
+* `readPromise` accepts a value that is not a promise.  0.10.0.0 binds
+  `scrollIntoView`, `scrollTo`, `scrollBy` and `scroll` as returning a
+  promise, as the current CSSOM View draft says, but WebKit still returns
+  `undefined`; they threw `undefined.then` there and left the caller's
+  thread blocked.
+
 ## 0.10.0.0
 
 A major release: the bindings are regenerated from current specifications

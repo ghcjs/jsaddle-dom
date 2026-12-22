@@ -1701,7 +1701,7 @@ import Language.Javascript.JSaddle
         JSVal, JSString, JSM, maybeNullOrUndefined, maybeNullOrUndefined',
         valToStr, jsg, ToJSString(..), FromJSString(..), strToText, MakeObject(..),
         Nullable(..), freeFunction, instanceOf, JSContextRef,
-        askJSM, runJSM, MonadJSM(..), liftJSM, strictEqual, function, js2)
+        askJSM, runJSM, MonadJSM(..), liftJSM, strictEqual, function, js1, js2)
 import qualified Language.Javascript.JSaddle as JSaddle (Function(..))
 import Foreign.Ptr (nullPtr)
 import Control.Lens.Operators ((^.))
@@ -1988,8 +1988,13 @@ instance Show PromiseRejected where
     show (PromiseRejected reason) = "A promise was rejected: " ++ reason
 instance Exception PromiseRejected
 
+-- | Wait for a promise and return what it resolves to (or throw
+-- 'PromiseRejected').  A value that is not a promise is returned as it is:
+-- a specification can change a method to return a promise before every
+-- browser does (WebKit's @scrollIntoView@ still returns @undefined@).
 readPromise :: JSVal -> JSM JSVal
-readPromise promise = do
+readPromise value = do
+    promise <- jsg "Promise" ^. js1 "resolve" value
     resultMVar <- liftIO newEmptyMVar
     success <- function (\_ _ [result] -> liftIO . putMVar resultMVar $ Right result)
     error <- function (\_ _ [reason] -> liftIO . putMVar resultMVar $ Left reason)
